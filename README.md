@@ -6,6 +6,15 @@ e plano de melhorias pronto para feedback.
 
 Arquitetura, mapa de telas e decisões: [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 
+## Link online (GitHub Pages)
+
+A cada envio para a branch `main`, o GitHub Actions roda os testes, compila a interface e publica em
+`https://raulportolopes.github.io/validasenai/`. Nessa versão não há servidor: a análise roda no
+navegador de cada professor e os arquivos dos alunos não são enviados a lugar nenhum. A busca de
+plágio na internet e o revisor de IA externo exigem a versão com servidor (abaixo).
+
+Para ativar (uma vez): no repositório, **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
 ## Como rodar
 
 Requisitos: Node.js 20 ou superior. Para regenerar os exemplos: Python 3 com `python-docx` e LibreOffice.
