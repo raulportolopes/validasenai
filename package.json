@@ -1,0 +1,23 @@
+{
+  "name": "validasenai",
+  "private": true,
+  "version": "0.1.0",
+  "description": "ValidaSENAI: análise de trabalhos acadêmicos (ABNT + Manual SENAI-SP)",
+  "workspaces": [
+    "core",
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:server": "npm run dev --workspace server",
+    "dev:web": "npm run dev --workspace web",
+    "build": "npm run build --workspace web",
+    "start": "npm run build && npm start --workspace server",
+    "test": "npm test --workspace core && npm test --workspace server",
+    "samples": "python3 samples/gerar_exemplos.py && node samples/gerar_modelos.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

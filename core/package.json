@@ -1,0 +1,10 @@
+{
+  "name": "@validasenai/core",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": { ".": "./src/index.js", "./src/*": "./src/*" },
+  "scripts": { "test": "node --test test/*.test.js" },
+  "dependencies": { "jszip": "^3.10.1" },
+  "devDependencies": { "pdfjs-dist": "^4.10.38" }
+}
