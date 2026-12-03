@@ -43,6 +43,22 @@ npm test             # motor (core) e API (server), com os documentos de exemplo
 npm run samples      # regenera samples/out e os exemplos usados na interface
 ```
 
+## Apontamentos com página e trabalho anotado
+
+Todo apontamento do relatório é numerado e indica **onde ocorre** (página e trecho). A aba
+**Por página** lista o que há em cada página do trabalho. No topo do relatório, o painel
+**Analisar no próprio trabalho** baixa o arquivo do aluno com as marcações:
+
+- **PDF anotado**: trechos destacados em cores (vermelho = não conforme, amarelo = parcial,
+  laranja = semelhança com fonte, lilás = indicador de IA), barra na margem para problemas do
+  parágrafo inteiro, o número de cada apontamento na margem, comentário em cada destaque (Adobe
+  Reader, Edge, Firefox) e páginas de resumo no final com a explicação de cada número.
+- **DOCX anotado**: comentários do Word em cada parágrafo apontado; o texto do aluno não é alterado.
+- **Relatório em PDF**: só a lista de apontamentos com as páginas (útil para arquivar).
+
+Os arquivos são gerados no navegador do professor (nada é enviado). No PDF, a página é a do
+arquivo; no DOCX, que não guarda a paginação, a página é estimada (±1) e indicada com "≈".
+
 ## Integrações externas (opcionais)
 
 Copie `server/.env.example` para variáveis de ambiente do servidor:

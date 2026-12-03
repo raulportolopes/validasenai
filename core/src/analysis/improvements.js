@@ -1,3 +1,5 @@
+import { formatPaginas, pagesOf } from '../locate.js'
+
 /**
  * Plano de melhorias: transforma as não conformidades em recomendações
  * didáticas, ordenadas por prioridade, prontas para virar feedback ao aluno.
@@ -12,8 +14,10 @@ const PRIORIDADE_POR_CHECK = {
 }
 const ORDEM = { alta: 0, media: 1, baixa: 2 }
 
-export function buildImprovementPlan(conformidade, plagio, ia) {
+export function buildImprovementPlan(conformidade, plagio, ia, apontamentos = []) {
   const itens = []
+  const nOf = (id) => apontamentos.find((a) => a.id === id)?.n ?? null
+  const grupo = (tipo) => apontamentos.filter((a) => a.tipo === tipo)
   for (const c of conformidade.checks) {
     if (c.status !== 'nao_conforme' && c.status !== 'parcial') continue
     let prioridade = PRIORIDADE_POR_CHECK[c.id] || 'baixa'
@@ -29,6 +33,10 @@ export function buildImprovementPlan(conformidade, plagio, ia) {
       comoCorrigir: c.correcao,
       esperado: c.esperado,
       referencia: c.fonte,
+      n: nOf(c.id),
+      paginas: c.paginas || [],
+      abrangencia: (c.ocorrencias || []).length ? c.abrangencia || 'pontual' : /^estrutura_/.test(c.id) && c.encontrado === 'não encontrado' ? 'ausente' : 'documento',
+      ocorrencias: (c.ocorrencias || []).slice(0, 8),
     })
   }
   if (plagio?.trechos?.length) {
@@ -40,6 +48,10 @@ export function buildImprovementPlan(conformidade, plagio, ia) {
       comoCorrigir: 'Reescreva com suas palavras (citação indireta) indicando autor e ano, ou mantenha o texto original entre aspas com (AUTOR, ano, p. X). Inclua a obra nas Referências.',
       esperado: 'Toda ideia de terceiros identificada por citação',
       referencia: 'Manual SENAI-SP, 3 Citações (NBR 10520)',
+      n: grupo('plagio').map((a) => a.n),
+      paginas: pagesOf(grupo('plagio').flatMap((a) => a.ocorrencias)),
+      abrangencia: 'pontual',
+      ocorrencias: grupo('plagio').flatMap((a) => a.ocorrencias).slice(0, 8),
     })
   }
   if (ia && (ia.faixa === 'elevado' || ia.artefatos?.length)) {
@@ -51,6 +63,10 @@ export function buildImprovementPlan(conformidade, plagio, ia) {
       comoCorrigir: 'Sugestão ao professor: peça ao aluno que explique oralmente as escolhas do trabalho, apresente rascunhos/fontes e reescreva os trechos destacados com exemplos da própria prática. Se o uso de IA for permitido, oriente a declarar como foi usada.',
       esperado: 'Texto autoral, com dados e experiências do próprio aluno',
       referencia: 'Indicador de apoio (não é prova)',
+      n: grupo('ia').map((a) => a.n),
+      paginas: pagesOf(grupo('ia').flatMap((a) => a.ocorrencias)),
+      abrangencia: 'pontual',
+      ocorrencias: grupo('ia').flatMap((a) => a.ocorrencias).slice(0, 8),
     })
   }
   return itens.sort((a, b) => ORDEM[a.prioridade] - ORDEM[b.prioridade])
@@ -69,13 +85,26 @@ export function buildCopyableSummary(rel) {
   L.push('')
   L.push('O que melhorar (por prioridade):')
   const pr = { alta: 'ALTA', media: 'MÉDIA', baixa: 'BAIXA' }
+  const aprox = !!rel.documento.paginasAproximadas
   rel.melhorias.slice(0, 12).forEach((m, i) => {
     L.push(`${i + 1}. [${pr[m.prioridade]}] ${m.titulo}`)
     L.push(`   Problema: ${m.problema}`)
+    const onde = ondeTexto(m, aprox)
+    if (onde) L.push(`   Onde: ${onde}`)
     L.push(`   Como corrigir: ${m.comoCorrigir}`)
   })
   if (rel.melhorias.length > 12) L.push(`... e mais ${rel.melhorias.length - 12} item(ns) de menor prioridade.`)
   L.push('')
+  if (aprox) L.push('Páginas aproximadas (±1): o arquivo .docx não guarda a paginação.')
   L.push('Gerado pelo ValidaSENAI. Itens marcados como estimados devem ser conferidos no arquivo original.')
   return L.join('\n')
+}
+
+/** "p. 3–5 e 8" ou "em quase todo o texto (p. 3–12)" ou "no documento inteiro". */
+export function ondeTexto(m, aprox = false) {
+  const pags = formatPaginas(m.paginas || [], aprox)
+  if (m.abrangencia === 'documento') return 'no documento inteiro'
+  if (m.abrangencia === 'ausente') return 'elemento não encontrado no trabalho'
+  if (m.abrangencia === 'geral') return `em quase todo o texto${pags ? ` (${pags})` : ''}`
+  return pags
 }

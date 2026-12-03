@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { analisarIndividual, carregarExemplo, EXEMPLOS, perfis } from '../lib/engine.js'
+import { analisarIndividual, carregarExemplo, EXEMPLOS, perfis, origemArquivo } from '../lib/engine.js'
 import { Dropzone, Loading } from '../components/ui.jsx'
 import Report from '../components/Report.jsx'
 
@@ -12,7 +12,7 @@ export default function Individual({ ambiente }) {
     setEstado({ fase: 'analisando', nome: entrada.file?.name || entrada.modelo?.fileName })
     try {
       const rel = await analisarIndividual(ambiente.modo, entrada, p)
-      setEstado({ fase: 'pronto', rel })
+      setEstado({ fase: 'pronto', rel, origem: entrada.original || (entrada.file ? origemArquivo(entrada.file) : null) })
     } catch (e) {
       setEstado({ fase: 'erro', erro: e.message })
     }
@@ -23,7 +23,7 @@ export default function Individual({ ambiente }) {
   }
 
   if (estado.fase === 'analisando') return <Loading>Analisando “{estado.nome}”…</Loading>
-  if (estado.fase === 'pronto') return <Report rel={estado.rel} onNovo={() => { setEstado({ fase: 'inicio' }); setFile(null) }} />
+  if (estado.fase === 'pronto') return <Report rel={estado.rel} origem={estado.origem} onNovo={() => { setEstado({ fase: 'inicio' }); setFile(null) }} />
 
   return (
     <>

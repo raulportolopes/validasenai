@@ -43,6 +43,8 @@ function parsePPr(pPr) {
   }
   const before = attr(pPr, 'w:spacing', 'w:before')
   if (before) out.spaceBefore = Number(before) / 20
+  const after = attr(pPr, 'w:spacing', 'w:after')
+  if (after) out.spaceAfter = Number(after) / 20
   const fl = attr(pPr, 'w:ind', 'w:firstLine')
   const hang = attr(pPr, 'w:ind', 'w:hanging')
   if (fl != null) out.firstLine = Number(fl) / TWIPS_PER_CM
@@ -125,14 +127,64 @@ function readTheme(themeXml) {
   return { minor: (themeXml && pick('a:minorFont')) || 'Calibri', major: (themeXml && pick('a:majorFont')) || 'Calibri Light' }
 }
 
+export const TXBX_RE = /<w:txbxContent\b[^>]*>[\s\S]*?<\/w:txbxContent>/g
+export const PARA_RE = /<w:p\b[^>]*?(?:\/>|>([\s\S]*?)<\/w:p>)/g
+
 function paragraphsFromXml(xml) {
   // Retorna os blocos <w:p> de nível superior (ignora o conteúdo de caixas de texto aninhadas).
+  // O anotador de DOCX (annotate/docx.js) percorre os parágrafos na MESMA ordem.
   const out = []
-  const clean = xml.replace(/<w:txbxContent>[\s\S]*?<\/w:txbxContent>/g, '')
-  const re = /<w:p\b[^>]*?(?:\/>|>([\s\S]*?)<\/w:p>)/g
+  const clean = xml.replace(TXBX_RE, '')
+  const re = new RegExp(PARA_RE.source, 'g')
   let m
   while ((m = re.exec(clean))) out.push(m[1] || '')
   return out
+}
+
+/**
+ * Estima em que página cada parágrafo começa.
+ * 1) Se o Word gravou <w:lastRenderedPageBreak/> (arquivos salvos pelo Word), usa essas marcas: é a
+ *    paginação real da última vez em que o arquivo foi aberto.
+ * 2) Senão, soma quebras de página explícitas e estima pelo volume de texto (linhas por página).
+ */
+function pageTracker(body, sect) {
+  const rendered = /<w:lastRenderedPageBreak\s*\/>/.test(body)
+  const pgW = Number(attr(sect, 'w:pgSz', 'w:w') || 11906) / 20
+  const pgH = Number(attr(sect, 'w:pgSz', 'w:h') || 16838) / 20
+  const m = (k, d) => Number(attr(sect, 'w:pgMar', `w:${k}`) || d) / 20
+  const usableH = pgH - m('top', 1701) - m('bottom', 1134)
+  const usableW = pgW - m('left', 1701) - m('right', 1134)
+  let page = 1
+  let used = 0
+  const textBefore = (xml, idx) => xml.slice(0, idx).replace(/<w:instrText[\s\S]*?<\/w:instrText>/g, '').replace(/<[^>]+>/g, '').trim()
+  return {
+    estimated: !rendered,
+    place(pXml, pPrXml, info) {
+      if (rendered) {
+        const marks = [...pXml.matchAll(/<w:lastRenderedPageBreak\s*\/>/g)]
+        let start = page
+        if (marks.length && !textBefore(pXml, marks[0].index)) start = page + 1
+        page += marks.length
+        return { page: start, estimated: false }
+      }
+      if (has(pPrXml, 'w:pageBreakBefore') && used > 0) { page++; used = 0 }
+      const br = pXml.search(/<w:br\b[^>]*w:type="page"/)
+      if (br >= 0 && !textBefore(pXml, br)) { page++; used = 0 }
+      const size = info.sizePt || 12
+      const lineH = size * 1.15 * (info.lineSpacing || 1)
+      const charW = size * (/times|serif/i.test(info.font || '') ? 0.44 : 0.48)
+      const width = Math.max(100, usableW - (info.leftIndentPt || 0))
+      const lines = info.chars ? Math.max(1, Math.ceil((info.chars * charW + Math.max(0, info.firstLinePt || 0)) / width)) : 1
+      const h = lines * lineH + (info.spaceBefore || 0) + (info.spaceAfter || 0)
+      if (used > 0 && used + lineH > usableH) { page++; used = 0 }
+      const start = page
+      used += h
+      while (used > usableH) { page++; used -= usableH }
+      if (br >= 0 && textBefore(pXml, br)) { page++; used = 0 }
+      if (/<w:sectPr\b/.test(pPrXml || '') && !/w:type\s*w:val="continuous"|<w:type w:val="continuous"/.test(pPrXml)) { page++; used = 0 }
+      return { page: start, estimated: true }
+    },
+  }
 }
 
 function runText(runXml) {
@@ -174,8 +226,12 @@ export async function extractDocx(data, fileName = 'documento.docx') {
   const normal = defaultParagraphStyle ? resolveStyle(styles, defaultParagraphStyle) : { p: {}, r: {} }
 
   const body = inner(docXml, 'w:body') || docXml
+  const sectFinal = (body.match(/<w:sectPr\b[\s\S]*?<\/w:sectPr>/g) || []).pop() || ''
+  const tracker = pageTracker(body, sectFinal)
   const blocks = []
+  let pIndex = -1
   for (const pXml of paragraphsFromXml(body)) {
+    pIndex++
     const pPrXml = inner(pXml, 'w:pPr')
     const styleId = attr(pPrXml, 'w:pStyle', 'w:val')
     const st = styleId ? resolveStyle(styles, styleId) : normal
@@ -198,6 +254,7 @@ export async function extractDocx(data, fileName = 'documento.docx') {
     void paraRunProps
     const trimmed = text.replace(/\s+/g, ' ').trim()
     if (!trimmed) {
+      tracker.place(pXml, pPrXml, { chars: 0, sizePt: 12, lineSpacing: spacingToRatio(pBase.spacing, 12), spaceAfter: pBase.spaceAfter, spaceBefore: pBase.spaceBefore })
       blocks.push({ text: '', empty: true })
       continue
     }
@@ -214,6 +271,12 @@ export async function extractDocx(data, fileName = 'documento.docx') {
     }
     const sizePt = dominant('sizePt') || 11
     const caps = dominant('caps')
+    const lineSpacingRatio = spacingToRatio(pBase.spacing, sizePt)
+    const where = tracker.place(pXml, pPrXml, {
+      chars: trimmed.length, sizePt, lineSpacing: lineSpacingRatio, font: dominant('font'),
+      leftIndentPt: (pBase.leftIndent || 0) * 28.35, firstLinePt: (pBase.firstLine || 0) * 28.35,
+      spaceBefore: pBase.spaceBefore, spaceAfter: pBase.spaceAfter,
+    })
     blocks.push({
       text: caps ? trimmed.toUpperCase() : trimmed,
       font: dominant('font') || theme.minor,
@@ -229,6 +292,9 @@ export async function extractDocx(data, fileName = 'documento.docx') {
       outlineLevel: pBase.outlineLevel || headingLevelFromStyle(st.name),
       pageBreakBefore: /<w:br\b[^>]*w:type="page"/.test(pXml) || has(pPrXml, 'w:pageBreakBefore'),
       chars: trimmed.length,
+      pIndex,
+      page: where.page,
+      pageEstimated: where.estimated,
     })
   }
 
@@ -273,6 +339,8 @@ export async function extractDocx(data, fileName = 'documento.docx') {
   // docProps/app.xml só é atualizado pelo Word ao salvar; se parecer desatualizado, descarta
   const totalChars = blocks.reduce((s, b) => s + (b.chars || 0), 0)
   if (pages != null && pages <= 1 && totalChars > 3500) pages = null
+  const lastPage = blocks.reduce((m, b) => Math.max(m, b.page || 0), 0) || null
+  if (lastPage && (pages == null || lastPage > pages)) pages = lastPage
 
   return {
     fileName,
@@ -282,8 +350,12 @@ export async function extractDocx(data, fileName = 'documento.docx') {
     margins,
     blocks: blocks.filter((b) => !b.empty).map((b, i) => ({ ...b, index: i })),
     pageNumbering,
+    pagesEstimated: tracker.estimated,
     measurementNotes: [
       'DOCX: margens, fonte, espaçamento e recuos lidos diretamente das configurações do arquivo (valores exatos).',
+      tracker.estimated
+        ? 'DOCX: o arquivo não traz a paginação gravada pelo Word; as páginas indicadas são aproximadas (podem variar ±1).'
+        : 'DOCX: páginas indicadas conforme a paginação gravada pelo Word na última vez em que o arquivo foi salvo.',
     ],
   }
 }

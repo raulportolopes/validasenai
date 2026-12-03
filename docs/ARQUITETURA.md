@@ -23,6 +23,10 @@ Aplicação web para professores avaliarem trabalhos acadêmicos com base nas **
 │        │     extract/  docx.js (OOXML via JSZip) · pdf.js (pdf.js, medição)       │
 │        │     text.js   segmentação: títulos, resumo, corpo, referências           │
 │        │     analysis/ conformity · similarity · web · ai · improvements          │
+│        │               findings (apontamentos numerados, com página e trecho)     │
+│        │     locate.js página/trecho/retângulo de cada apontamento                │
+│        │     annotate/ pdf.js (pdf-lib: PDF anotado + relatório) · docx.js        │
+│        │               (comentários do Word) — também rodam no navegador          │
 │        │     profiles.js  regras do Manual SENAI-SP por tipo de trabalho          │
 │        │                                                                          │
 │        └── providers/  (INTEGRAÇÕES EXTERNAS, opcionais)                          │
@@ -60,6 +64,8 @@ Aplicação web para professores avaliarem trabalhos acadêmicos com base nas **
 | Busca de trechos **na internet** | **externa** — Brave Search API (`BRAVE_SEARCH_API_KEY`) | depende de serviço pago/limitado |
 | Estimativa de uso de IA — heurística estilométrica (6 sinais explicados) | local | heurística transparente |
 | Estimativa de uso de IA — 2ª opinião por modelo/detector | **externa** — `LLM_REVIEWER_URL` (adaptador genérico) | depende de serviço |
+| Página e trecho de cada apontamento (PDF: posição real de cada linha; DOCX: paginação gravada pelo Word ou estimada ±1) | local | determinístico |
+| Trabalho anotado para baixar (PDF com destaques e números; DOCX com comentários) e relatório em PDF | local, no navegador | determinístico |
 | Paráfrases elaboradas (comparação semântica) | **externa** (próximo passo: embeddings) | não implementado |
 
 O relatório sempre mostra o estado de cada provedor ("Ativo", "Requer integração"), para o
@@ -95,10 +101,14 @@ Trabalho individual (#individual)
  └─ Relatório
      ├─ Cabeçalho: arquivo, perfil, páginas · [Exportar PDF] [Copiar resumo] [Nova análise]
      ├─ KPIs: anel de conformidade · % semelhança com fontes · indicador de IA (faixa)
-     ├─ Abas fixas: Conformidade | Plágio | Uso de IA | Plano de melhorias | Resumo
+     ├─ Analisar no próprio trabalho: [Baixar trabalho anotado (.pdf/.docx)] [Baixar relatório em PDF],
+     │     legenda de cores, escolher o que incluir (conformidade, plágio, IA)
+     ├─ Abas fixas: Por página | Conformidade | Plágio | Uso de IA | Plano de melhorias | Resumo
+     ├─ Por página: apontamentos numerados agrupados por página (e os que valem para o trabalho todo)
      ├─ Conformidade: barras por categoria, filtros, lista de itens
      │     (ícone de status, critério, dica "?" com a seção do Manual,
-     │      Encontrado × Esperado, exemplos, selo exato/estimado/heurístico)
+     │      Encontrado × Esperado, Onde: nº do apontamento + páginas, ocorrências com
+     │      página, trecho e motivo, selo exato/estimado/heurístico)
      ├─ Plágio: estado dos provedores, aviso de cobertura, trechos com % e fonte/link
      ├─ Uso de IA: aviso de "apoio à decisão", régua 0–100, sinais com explicação e peso,
      │     vestígios de copiar/colar, parágrafos com mais sinais, estado do revisor externo
@@ -143,4 +153,7 @@ Critérios (#criterios)      — tabela TCC × Artigo com a seção do Manual de
 3. Similaridade lexical não pega paráfrases elaboradas → adicionar embeddings (externo).
 4. Estimativa de IA é heurística; calibrar com trabalhos reais da instituição.
 5. Notas de rodapé, sumário × títulos e lista de ilustrações ainda não são verificados.
+7. DOCX: sem a paginação gravada pelo Word (`w:lastRenderedPageBreak`), a página de cada apontamento é
+   estimada pelo volume de texto e pelas quebras de página (±1); no PDF anotado, o destaque de um trecho
+   dentro da linha usa a métrica da fonte (pode deslocar alguns milímetros em fontes muito diferentes).
 6. Persistência (histórico por turma, devolutivas) e login institucional.

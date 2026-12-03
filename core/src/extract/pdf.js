@@ -186,6 +186,16 @@ export async function extractPdf(data, fileName = 'documento.pdf', pdfjs) {
     const bottom = Math.min(...pg.body.map((l) => l.y - l.size * 0.22))
     return { left, right, top, bottom, pg }
   })
+  // Margens de cada página com texto suficiente (para apontar páginas fora do padrão)
+  const pageMargins = pages.filter((pg) => pg.body.filter((l) => l.text.length > 30).length >= 5).map((pg) => {
+    const ref = pg.body.filter((l) => l.text.length > 30)
+    return {
+      page: pg.number,
+      esquerda: round(pct(ref.map((l) => l.x0), 0.1) * PT_TO_CM),
+      direita: round((pg.width - pct(ref.map((l) => l.x1), 0.9)) * PT_TO_CM),
+      superior: round((pg.height - Math.max(...pg.body.map((l) => l.y + l.size * 0.75))) * PT_TO_CM),
+    }
+  })
   const margins = perPage.length
     ? {
         superior: round(median(perPage.map((p) => p.top)) * PT_TO_CM),
@@ -241,6 +251,9 @@ export async function extractPdf(data, fileName = 'documento.pdf', pdfjs) {
     if (prev && prev.page === b.page - 1 && prev.continues && !b.startsIndented && !b.bold && b.sizePt === prev.sizePt && /^[a-zà-ú]/.test(b.text)) {
       prev.text += ' ' + b.text
       prev.lineCount += b.lineCount
+      prev.lineTexts.push(...b.lineTexts)
+      prev.boxes.push(...b.boxes)
+      prev.chars = prev.text.length
       continue
     }
     merged.push(b)
@@ -259,6 +272,8 @@ export async function extractPdf(data, fileName = 'documento.pdf', pdfjs) {
     page: pages[0] ? { widthCm: round(pages[0].width * PT_TO_CM), heightCm: round(pages[0].height * PT_TO_CM) } : null,
     margins,
     bodySizePt: bodySize,
+    pageMargins,
+    pageSizePt: pages[0] ? { w: pages[0].width, h: pages[0].height } : null,
     blocks: merged.map((b, i) => ({ ...b, index: i })),
     pageNumbering: summarizeNumbering(numbering, pages.length),
     measurementNotes: [
@@ -267,6 +282,8 @@ export async function extractPdf(data, fileName = 'documento.pdf', pdfjs) {
     ],
   }
 }
+
+const r1 = (n) => Math.round(n * 10) / 10
 
 function finishBlock(cur, { leftX, rightX, textW, centerX }) {
   const ls = cur.lines
@@ -301,6 +318,8 @@ function finishBlock(cur, { leftX, rightX, textW, centerX }) {
     leftIndentCm: round((minX - leftX) * PT_TO_CM, 2),
     lineCount: ls.length,
     lineTexts: ls.map((l) => l.text),
+    // retângulo de cada linha (pontos PDF), usado para localizar e anotar o apontamento
+    boxes: ls.map((l) => ({ p: cur.page, x0: r1(l.x0), x1: r1(l.x1), y0: r1(l.y - l.size * 0.25), y1: r1(l.y + l.size * 0.85) })),
     startsIndented: first.x0 - leftX > 0.5 / PT_TO_CM,
     continues: Math.abs(last.x1 - rightX) < 0.4 / PT_TO_CM,
     chars: text.length,

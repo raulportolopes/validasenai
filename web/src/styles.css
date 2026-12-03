@@ -225,3 +225,48 @@ footer.site { border-top: 1px solid var(--line); padding: 20px 0 40px; color: va
   main { padding: 0; }
   a { color: inherit; text-decoration: none; }
 }
+
+/* ---------- Apontamentos com página e trabalho anotado ---------- */
+:root { --c-plagio: #b5520a; --c-ia: #6b47b8; }
+.num { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; color: #fff; font-weight: 700; font-size: 12px; line-height: 1; flex: none; }
+.num.nao_conforme { background: var(--bad); }
+.num.parcial { background: var(--warn); }
+.num.plagio { background: var(--c-plagio); }
+.num.ia { background: var(--c-ia); }
+.where { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.where > b { color: var(--muted); font-weight: 600; font-size: 13px; }
+.onde { font-weight: 600; color: var(--navy); font-size: 14px; }
+.pg { display: inline-block; font-size: 12px; font-weight: 700; color: var(--navy); background: var(--navy-soft); border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
+.occ { list-style: none; margin: 6px 0 0; padding: 0; font-size: 14px; color: #3d4757; }
+.occ li { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; overflow-wrap: anywhere; }
+.occ q { font-style: italic; }
+.occ .nota { color: var(--muted); }
+.linkbtn { background: none; border: 0; padding: 4px 0; color: var(--navy); text-decoration: underline; cursor: pointer; font: inherit; font-size: 14px; min-height: 32px; }
+.annotate { border: 2px solid var(--navy); }
+.annotate h2 { margin: 0; }
+.annotate-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: start; }
+.annotate-actions { display: flex; flex-direction: column; gap: 10px; max-width: 300px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; margin: 8px 0; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; width: 18px; height: 11px; border-radius: 3px; border: 1px solid; }
+.sw.nao_conforme { background: #ffb3b3; border-color: var(--bad); }
+.sw.parcial { background: #ffe680; border-color: var(--warn); }
+.sw.plagio { background: #ffc58f; border-color: var(--c-plagio); }
+.sw.ia { background: #d9ccff; border-color: var(--c-ia); }
+.incluir { border: 0; padding: 0; margin: 6px 0 0; display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+.incluir legend { float: left; margin-right: 6px; padding: 0; }
+.incluir label { display: inline-flex; gap: 6px; align-items: center; min-height: 32px; cursor: pointer; }
+.page-group { border-top: 1px solid var(--line); padding: 10px 0; }
+.page-group h3 { margin: 4px 0 8px; font-size: 17px; }
+.pg-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pg-items > li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; align-items: start; }
+.tag-label { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+.tag-label.nao_conforme { background: var(--bad-bg); color: var(--bad); }
+.tag-label.parcial { background: var(--warn-bg); color: var(--warn); }
+.tag-label.plagio { background: #fdeee2; color: var(--c-plagio); }
+.tag-label.ia { background: #efe9fb; color: var(--c-ia); }
+@media (max-width: 720px) {
+  .annotate-grid { grid-template-columns: 1fr; }
+  .annotate-actions { max-width: none; }
+  .plan-item header .where { margin-left: 0 !important; }
+}

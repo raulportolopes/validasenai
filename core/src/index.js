@@ -15,9 +15,11 @@ import { similarityMatrix, pairDetail, DEFAULT_THRESHOLDS } from './analysis/sim
 import { checkExternalSimilarity, corpusLocalProvider } from './analysis/web.js'
 import { estimateAI } from './analysis/ai.js'
 import { buildImprovementPlan, buildCopyableSummary } from './analysis/improvements.js'
+import { buildFindings, locateExtras, findingsByPage } from './analysis/findings.js'
+import { createLocator, formatPaginas, pagesOf } from './locate.js'
 
-export { listProfiles, getProfile, PROFILES, DEFAULT_THRESHOLDS, corpusLocalProvider, segment }
-export const VERSION = '0.1.0'
+export { listProfiles, getProfile, PROFILES, DEFAULT_THRESHOLDS, corpusLocalProvider, segment, findingsByPage, formatPaginas, pagesOf }
+export const VERSION = '0.2.0'
 
 export function extractText(data, fileName = 'texto.txt') {
   const text = typeof data === 'string' ? data : new TextDecoder('utf-8').decode(data)
@@ -47,7 +49,8 @@ export function analysisText(doc, seg = segment(doc)) {
 export async function analyzeDocument(doc, opts = {}) {
   const profile = getProfile(opts.perfil)
   const seg = segment(doc)
-  const conformidade = runConformity(doc, seg, profile)
+  const L = createLocator(doc, seg)
+  const conformidade = runConformity(doc, seg, profile, L)
   const texto = analysisText(doc, seg)
   const plagio = await checkExternalSimilarity(texto, opts.provedores || [])
   const ia = await estimateAI(texto, { paragraphs: texto.split(/\n{2,}/), revisorExterno: opts.revisorIA })
@@ -65,12 +68,21 @@ export async function analyzeDocument(doc, opts = {}) {
       titulos: seg.headings.map((h) => ({ texto: h.block.text, nivel: h.level, numerado: h.numbered })),
       referencias: seg.references.length,
       observacoesMedicao: doc.measurementNotes,
+      paginasAproximadas: L.aproximada,
+      primeiroParagrafo: doc.blocks[0]?.pIndex ?? null,
+      notaPaginas: L.semPagina
+        ? 'Arquivo de texto simples: não há páginas para indicar.'
+        : L.aproximada
+          ? 'Páginas aproximadas (±1): o DOCX não guarda a paginação; confira pelo trecho indicado.'
+          : 'Páginas do arquivo, contadas como no leitor de PDF/Word (a capa é a página 1).',
     },
     conformidade,
     plagio,
     ia,
   }
-  rel.melhorias = buildImprovementPlan(conformidade, plagio, ia)
+  locateExtras(rel, doc, seg, L)
+  rel.apontamentos = buildFindings(rel)
+  rel.melhorias = buildImprovementPlan(conformidade, plagio, ia, rel.apontamentos)
   rel.resumoCopiavel = buildCopyableSummary(rel)
   return rel
 }

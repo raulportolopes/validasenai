@@ -133,7 +133,60 @@ export async function carregarExemplo(modo, arquivo, pasta = '') {
   }
   const r = await fetch(`exemplos/modelos/${arquivo}.json`)
   if (!r.ok) throw new Error('Exemplo indisponível nesta instalação. Rode "npm run samples".')
-  return { modelo: await r.json() }
+  return { modelo: await r.json(), original: origemUrl(`exemplos/${pasta}${arquivo}`, arquivo) }
+}
+
+// ---------------------------------------------------------------- trabalho anotado
+/** Referência ao arquivo original do aluno (para gerar a versão anotada no navegador). */
+export function origemArquivo(file) {
+  return { nome: file.name, bytes: async () => new Uint8Array(await file.arrayBuffer()) }
+}
+function origemUrl(url, nome) {
+  return {
+    nome,
+    bytes: async () => {
+      const r = await fetch(url)
+      if (!r.ok) throw new Error('Arquivo original do exemplo indisponível.')
+      return new Uint8Array(await r.arrayBuffer())
+    },
+  }
+}
+
+function salvarArquivo(bytes, nome, tipo) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: tipo }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nome
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+const baseNome = (n) => (n || 'trabalho').replace(/\.[^.]+$/, '')
+
+/**
+ * Gera e baixa o próprio trabalho do aluno com as marcações:
+ * PDF -> destaques, números na margem e resumo no final; DOCX -> comentários do Word.
+ * Tudo é feito no navegador: o arquivo não é enviado a nenhum lugar.
+ */
+export async function baixarAnotado(rel, origem, opts = {}) {
+  const bytes = await origem.bytes()
+  const ext = (origem.nome.split('.').pop() || '').toLowerCase()
+  if (ext === 'pdf') {
+    const { annotatePdf } = await import('@validasenai/core/src/annotate/pdf.js')
+    salvarArquivo(await annotatePdf(bytes, rel, opts), `${baseNome(origem.nome)}_anotado_ValidaSENAI.pdf`, 'application/pdf')
+  } else if (ext === 'docx') {
+    const { annotateDocx } = await import('@validasenai/core/src/annotate/docx.js')
+    salvarArquivo(await annotateDocx(bytes, rel, opts), `${baseNome(origem.nome)}_anotado_ValidaSENAI.docx`, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+  } else {
+    throw new Error('O arquivo anotado está disponível para PDF e DOCX.')
+  }
+}
+
+/** Baixa só o relatório de apontamentos em PDF (com páginas e explicações). */
+export async function baixarRelatorioPdf(rel, opts = {}) {
+  const { reportPdf } = await import('@validasenai/core/src/annotate/pdf.js')
+  salvarArquivo(await reportPdf(rel, opts), `${baseNome(rel.documento.arquivo)}_relatorio_ValidaSENAI.pdf`, 'application/pdf')
 }
 
 export const perfis = core.listProfiles()

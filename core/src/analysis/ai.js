@@ -9,7 +9,7 @@
  */
 import { splitSentences, words, stripAccents } from '../text.js'
 
-const MARCADORES = [
+export const MARCADORES = [
   'alem disso', 'vale ressaltar', 'vale destacar', 'e importante destacar', 'e importante ressaltar', 'e fundamental',
   'e crucial', 'desempenha um papel', 'papel fundamental', 'papel crucial', 'no cenario atual', 'no contexto atual',
   'nesse sentido', 'nesse contexto', 'dessa forma', 'desta forma', 'em suma', 'em resumo', 'em sintese', 'por fim',
@@ -19,7 +19,7 @@ const MARCADORES = [
   'cada vez mais', 'ampla gama', 'uma serie de', 'nao apenas', 'mas tambem', 'em ultima analise', 'em conclusao',
   'garantindo', 'promovendo', 'contribuindo para', 'tornando-se', 'ao longo deste', 'neste trabalho, exploramos',
 ]
-const ARTEFATOS = [
+export const ARTEFATOS = [
   [/\*\*[^*]+\*\*/, 'marcação de negrito em Markdown (**texto**)'],
   [/^#{1,4}\s/m, 'títulos em Markdown (#)'],
   [/como (um )?modelo de linguagem|como uma ia|as an ai/i, 'frase típica de assistente de IA'],

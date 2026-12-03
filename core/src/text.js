@@ -196,11 +196,14 @@ const REF_START = /^([A-ZÀ-Ú]{2,}[A-ZÀ-Ú'\s-]*[,.]|https?:\/\/|www\.|[A-ZÀ-
 function splitReferenceBlock(b) {
   if (!b.lineTexts || b.lineTexts.length < 2) return [b]
   const groups = []
-  for (const line of b.lineTexts) {
+  b.lineTexts.forEach((line, i) => {
     const prev = groups[groups.length - 1]
-    if (prev && !(REF_START.test(line) && /[./]$/.test(prev[prev.length - 1]))) prev.push(line)
-    else groups.push([line])
-  }
+    if (prev && !(REF_START.test(line) && /[./]$/.test(prev.lines[prev.lines.length - 1]))) prev.idx.push(i), prev.lines.push(line)
+    else groups.push({ lines: [line], idx: [i] })
+  })
   if (groups.length === 1) return [b]
-  return groups.map((g) => ({ ...b, text: g.join(' ').replace(/\s+/g, ' ').trim(), lineTexts: g, lineCount: g.length, chars: g.join(' ').length, splitFromBlock: true }))
+  return groups.map(({ lines: g, idx }) => {
+    const boxes = b.boxes ? idx.map((i) => b.boxes[i]).filter(Boolean) : undefined
+    return { ...b, text: g.join(' ').replace(/(\w)- (\w)/g, '$1$2').replace(/\s+/g, ' ').trim(), lineTexts: g, lineCount: g.length, chars: g.join(' ').length, splitFromBlock: true, boxes, page: boxes?.[0]?.p ?? b.page }
+  })
 }
